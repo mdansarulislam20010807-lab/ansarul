@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "A user-owned AI conversation session stored under /users/{userId}/sessions/{sessionId}",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short display title of the conversation (1..120 chars)"
+        },
+        "webSearchEnabled": {
+          "type": "boolean",
+          "description": "Whether Google Search grounding is enabled for this session"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "title", "webSearchEnabled", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message inside a user's conversation session",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Parent ChatSession document ID"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER", "ASSISTANT"],
+          "description": "Message author role"
+        },
+        "content": {
+          "type": "string",
+          "description": "Text body of the message (0..40000 chars)"
+        },
+        "attachmentType": {
+          "type": "string",
+          "enum": ["NONE", "IMAGE", "PDF"],
+          "description": "Type of optional attachment metadata"
+        },
+        "attachmentName": {
+          "type": "string",
+          "description": "Optional display filename of attached image/PDF"
+        },
+        "attachmentUri": {
+          "type": "string",
+          "description": "Optional local URI string reference for display"
+        },
+        "sources": {
+          "type": "array",
+          "description": "Bounded list (<=10) of grounded web source maps {title, url, snippet}"
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "Whether this message is bookmarked in Saved Messages"
+        },
+        "deviceAction": {
+          "type": "boolean",
+          "description": "Whether this assistant reply reflects a native Android device action"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "sessionId",
+        "role",
+        "content",
+        "attachmentType",
+        "saved",
+        "deviceAction",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedMessage": {
+      "title": "SavedMessage",
+      "description": "A bookmarked message saved independently under /users/{userId}/saved/{savedId}",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "sourceMessageId": {
+          "type": "string",
+          "description": "Original ChatMessage document ID"
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Original ChatSession document ID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Bookmark display title (1..120 chars)"
+        },
+        "content": {
+          "type": "string",
+          "description": "Bookmarked message body (1..40000 chars)"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER", "ASSISTANT"],
+          "description": "Original message author role"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "sourceMessageId",
+        "sessionId",
+        "title",
+        "content",
+        "role",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "Private AI conversation sessions owned by {userId}"
+    },
+    "/users/{userId}/sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Private chat messages inside a session owned by {userId}"
+    },
+    "/users/{userId}/saved/{savedId}": {
+      "schema": { "$ref": "#/entities/SavedMessage" },
+      "description": "Private bookmarked messages owned by {userId}"
+    }
+  }
+}

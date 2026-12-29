@@ -1,0 +1,146 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSession(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.webSearchEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId, sessionId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.sessionId is string &&
+             data.sessionId == sessionId &&
+             data.role in ['USER', 'ASSISTANT'] &&
+             data.content is string && data.content.size() <= 40000 &&
+             data.attachmentType in ['NONE', 'IMAGE', 'PDF'] &&
+             (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 260)) &&
+             (!('attachmentUri' in data) || (data.attachmentUri is string && data.attachmentUri.size() <= 2000)) &&
+             (!('sources' in data) || (data.sources is list && data.sources.size() <= 10)) &&
+             data.saved is bool &&
+             data.deviceAction is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavedMessage(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.sourceMessageId is string && data.sourceMessageId.size() <= 128 &&
+             data.sessionId is string && data.sessionId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 40000 &&
+             data.role in ['USER', 'ASSISTANT'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- User-Owned Collections ---
+    match /users/{userId}/sessions/{sessionId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(sessionId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'webSearchEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'webSearchEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidSession(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       isValidSession(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'webSearchEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+
+      match /messages/{messageId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'sessionId', 'role', 'content',
+                           'attachmentType', 'saved', 'deviceAction',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'sessionId', 'role', 'content',
+                           'attachmentType', 'attachmentName', 'attachmentUri',
+                           'sources', 'saved', 'deviceAction',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMessage(incoming(), userId, sessionId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming(), userId, sessionId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sessionId == existing().sessionId &&
+                         incoming().role == existing().role &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'content', 'sources', 'saved', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+      }
+    }
+
+    match /users/{userId}/saved/{savedId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(savedId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(savedId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'sourceMessageId', 'sessionId',
+                         'title', 'content', 'role', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'sourceMessageId', 'sessionId',
+                         'title', 'content', 'role', 'createdAt'
+                       ]) &&
+                       isValidSavedMessage(incoming(), userId);
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(savedId);
+    }
+  }
+}

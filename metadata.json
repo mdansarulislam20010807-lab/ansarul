@@ -1,0 +1,6 @@
+{
+  "name": "Nova AI",
+  "description": "বাংলা ও ইংরেজি ভাষার ব্যক্তিগত Android AI Assistant — Voice, Chat, Image & PDF বিশ্লেষণ ও অনুমোদিত ফোনের কমান্ড।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
